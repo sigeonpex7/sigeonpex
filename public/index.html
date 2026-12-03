@@ -1,0 +1,1960 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ChickBollar 3D: Sunset Arena & Customizer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="/socket.io/socket.io.js"></script>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #0b1120;
+    font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    color: #fff;
+    touch-action: none;
+  }
+  #gameCanvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+  }
+
+  /* HUD Superior */
+  #hudTop {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    padding: 8px 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    background: linear-gradient(180deg, rgba(10, 15, 28, 0.9) 0%, transparent 100%);
+    pointer-events: none;
+    z-index: 10;
+  }
+  .hud-pill {
+    background: rgba(15, 23, 42, 0.88);
+    border: 2px solid #facc15;
+    border-radius: 12px;
+    padding: 5px 10px;
+    font-size: 11px;
+    font-weight: 800;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+  }
+  .hp-bar {
+    width: 105px;
+    height: 10px;
+    background: #1e293b;
+    border-radius: 5px;
+    overflow: hidden;
+    margin-top: 3px;
+    border: 1px solid #fff;
+  }
+  #hpFill {
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, #ef4444, #84cc16, #4ade80);
+    transition: width 0.12s;
+  }
+  .hud-btn {
+    pointer-events: auto;
+    background: linear-gradient(180deg, #facc15, #ea580c);
+    border: 2px solid #fff;
+    color: #1c1917;
+    font-weight: 900;
+    font-size: 11px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    box-shadow: 0 3px 0 #7c2d12;
+    cursor: pointer;
+  }
+  .hud-btn.purple {
+    background: linear-gradient(180deg, #c084fc, #7e22ce);
+    color: #fff;
+    box-shadow: 0 3px 0 #4c1d95;
+  }
+  .hud-btn:active { transform: translateY(2px); }
+
+  /* Barra de Boss */
+  #bossBarWrap {
+    position: fixed;
+    top: 56px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(340px, 86vw);
+    background: rgba(15, 10, 25, 0.92);
+    border: 2px solid #fb7185;
+    border-radius: 10px;
+    padding: 5px 10px;
+    display: none;
+    z-index: 10;
+    text-align: center;
+  }
+  #bossTitle { font-size: 11px; font-weight: 900; color: #fda4af; margin-bottom: 3px; }
+  .boss-track { width: 100%; height: 10px; background: #1e1b2e; border-radius: 5px; overflow: hidden; }
+  #bossFill { width: 100%; height: 100%; background: linear-gradient(90deg, #e11d48, #fb7185); }
+
+  /* Joysticks Analógicos */
+  .joystick-base {
+    position: fixed;
+    bottom: 20px;
+    width: 114px;
+    height: 114px;
+    border-radius: 50%;
+    background: rgba(15, 23, 42, 0.45);
+    border: 3px solid rgba(163, 230, 53, 0.85);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 15;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.45);
+  }
+  #moveStick { left: 18px; }
+  #aimStick { right: 18px; border-color: rgba(251, 146, 60, 0.9); }
+  .joystick-knob {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #bef264, #4d7c0f);
+    border: 2px solid #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    pointer-events: none;
+  }
+  #aimKnob { background: radial-gradient(circle at 30% 30%, #fde047, #ea580c); }
+
+  /* Botões das 5 Habilidades */
+  #skillsRow {
+    position: fixed;
+    bottom: 144px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 8px;
+    z-index: 15;
+  }
+  .skill-btn {
+    position: relative;
+    width: 52px;
+    height: 52px;
+    border-radius: 14px;
+    background: rgba(15, 23, 42, 0.9);
+    border: 2px solid #a3e635;
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    font-weight: 800;
+    box-shadow: 0 4px 0 #1a2e05;
+    overflow: hidden;
+    cursor: pointer;
+  }
+  .skill-btn span.ico { font-size: 18px; margin-bottom: 1px; }
+  .skill-cd {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.78);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    color: #fb7185;
+  }
+
+  /* Tela Inicial & Estúdio de Customização */
+  #startScreen {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle at top, rgba(30, 41, 72, 0.86), rgba(9, 13, 24, 0.95));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    z-index: 50;
+    text-align: center;
+    touch-action: auto;
+    overflow-y: auto;
+  }
+  #startScreen h1 {
+    font-size: clamp(20px, 5vw, 30px);
+    color: #fde047;
+    text-shadow: 0 3px 0 #854d0e;
+    margin-bottom: 4px;
+  }
+  .menu-card {
+    background: rgba(15, 23, 42, 0.92);
+    border: 3px solid #facc15;
+    border-radius: 18px;
+    padding: 14px;
+    width: min(460px, 95vw);
+    box-shadow: 0 12px 32px rgba(0,0,0,0.7);
+  }
+  .menu-input {
+    background: #1e293b;
+    border: 2px solid #64748b;
+    color: #fff;
+    padding: 9px 12px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: bold;
+    width: 100%;
+    text-align: center;
+    margin-bottom: 8px;
+  }
+  .mode-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .mode-chip {
+    flex: 1;
+    padding: 9px 6px;
+    border-radius: 10px;
+    border: 2px solid #475569;
+    background: #1e293b;
+    color: #cbd5e1;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .mode-chip.active {
+    background: #14532d;
+    border-color: #a3e635;
+    color: #ecfccb;
+  }
+
+  /* Painel de Customização Integrado */
+  .custom-tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 8px;
+  }
+  .ctab {
+    flex: 1;
+    padding: 7px 4px;
+    border-radius: 8px;
+    background: #1e293b;
+    border: 1px solid #475569;
+    color: #94a3b8;
+    font-size: 10px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .ctab.active {
+    background: #3b0764;
+    border-color: #c084fc;
+    color: #f3e8ff;
+  }
+  .custom-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-bottom: 10px;
+    max-height: 118px;
+    overflow-y: auto;
+  }
+  .c-item {
+    background: #1e293b;
+    border: 2px solid #334155;
+    border-radius: 10px;
+    padding: 7px 4px;
+    font-size: 10px;
+    font-weight: 800;
+    color: #e2e8f0;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+  }
+  .c-item.selected {
+    border-color: #facc15;
+    background: #422006;
+    color: #fef08a;
+  }
+  .color-dot {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+  }
+
+  #playBigBtn {
+    width: 100%;
+    padding: 14px;
+    border-radius: 14px;
+    border: 3px solid #ecfccb;
+    background: linear-gradient(180deg, #a3e635 0%, #65a30d 100%);
+    color: #1a2e05;
+    font-size: 17px;
+    font-weight: 900;
+    box-shadow: 0 5px 0 #365314;
+    cursor: pointer;
+  }
+  #playBigBtn:active { transform: translateY(3px); }
+
+  /* Modal da Loja & Customizador In-Game */
+  #modalBackdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(9, 13, 24, 0.88);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 40;
+    padding: 16px;
+    touch-action: auto;
+  }
+  .modal-box {
+    background: #1e293b;
+    border: 3px solid #a3e635;
+    border-radius: 16px;
+    padding: 16px;
+    width: min(410px, 94vw);
+  }
+  .shop-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #0f172a;
+    padding: 10px;
+    border-radius: 10px;
+    margin-bottom: 8px;
+    font-size: 12px;
+    font-weight: bold;
+  }
+  .shop-buy {
+    background: #facc15;
+    color: #000;
+    border: none;
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-weight: 900;
+    cursor: pointer;
+  }
+  .shop-buy:disabled { background: #475569; color: #94a3b8; }
+
+  #toast {
+    position: fixed;
+    top: 62px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.95);
+    border: 2px solid #facc15;
+    color: #fde047;
+    padding: 6px 14px;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 800;
+    display: none;
+    z-index: 30;
+    white-space: nowrap;
+  }
+
+  /* Painel Multiplayer */
+  .network-panel {
+    margin-top: 10px;
+    padding: 10px;
+    border: 2px solid #38bdf8;
+    border-radius: 12px;
+    background: rgba(8, 47, 73, 0.72);
+    text-align: left;
+  }
+  .network-title { color: #7dd3fc; font-size: 12px; font-weight: 900; text-align: center; margin-bottom: 7px; }
+  .network-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .network-btn {
+    border: 1px solid #bae6fd; border-radius: 8px; padding: 9px 5px;
+    background: #075985; color: #fff; font-size: 10px; font-weight: 900; cursor: pointer;
+  }
+  .network-btn.start { background: #4d7c0f; border-color: #d9f99d; }
+  .network-btn.leave { background: #7f1d1d; border-color: #fecaca; }
+  #roomCodeInput { margin: 0 0 6px; text-transform: uppercase; letter-spacing: 2px; }
+  #roomStatus { min-height: 28px; margin-top: 7px; color: #e0f2fe; font-size: 10px; line-height: 1.4; text-align: center; white-space: pre-line; }
+  #roomPlayers { max-height: 70px; overflow-y: auto; color: #bae6fd; font-size: 10px; text-align: center; }
+
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<!-- HUD Superior -->
+<div id="hudTop">
+  <div class="hud-pill">
+    <div id="nickHud" style="color:#fde047;">CHICKBOLLAR</div>
+    <div class="hp-bar"><div id="hpFill"></div></div>
+  </div>
+  <div class="hud-pill" style="text-align:center;">
+    <div id="rankHud" style="color:#a3e635;">RANK D</div>
+    <div id="timeHud" style="color:#cbd5e1; font-size:10px;">00:00</div>
+  </div>
+  <div class="hud-pill" style="text-align:center;">
+    <div id="ballsHud" style="color:#bef264;">🎾 0 | 💀 0</div>
+    <div id="bossTimerHud" style="color:#fda4af; font-size:10px;">BOSS: 22s</div>
+  </div>
+  <div style="display:flex; gap:5px;">
+    <button class="hud-btn purple" id="inGameCustomBtn">🎨 SKIN</button>
+    <button class="hud-btn" id="autoBtn">AUTO: ON</button>
+    <button class="hud-btn" id="shopBtn">LOJA</button>
+  </div>
+</div>
+
+<!-- Barra do Boss -->
+<div id="bossBarWrap">
+  <div id="bossTitle">FROSTBOLLAR</div>
+  <div class="boss-track"><div id="bossFill"></div></div>
+</div>
+
+<div id="toast">SUBIU DE RANK!</div>
+
+<!-- Botões das 5 Habilidades -->
+<div id="skillsRow">
+  <button class="skill-btn" id="btnDash"><span class="ico">⚡</span>DASH<div class="skill-cd" id="cdDash"></div></button>
+  <button class="skill-btn" id="btnShield"><span class="ico">🛡️</span>ESCUDO<div class="skill-cd" id="cdShield"></div></button>
+  <button class="skill-btn" id="btnWave"><span class="ico">🌀</span>ONDA<div class="skill-cd" id="cdWave"></div></button>
+  <button class="skill-btn" id="btnMeteor"><span class="ico">☄️</span>METEORO<div class="skill-cd" id="cdMeteor"></div></button>
+  <button class="skill-btn" id="btnTotem"><span class="ico">🌿</span>TOTEM<div class="skill-cd" id="cdTotem"></div></button>
+</div>
+
+<!-- Joysticks Analógicos -->
+<div class="joystick-base" id="moveStick">
+  <div class="joystick-knob" id="moveKnob">🕹️</div>
+</div>
+<div class="joystick-base" id="aimStick">
+  <div class="joystick-knob" id="aimKnob">🎾</div>
+</div>
+
+<!-- Tela Inicial & Customização 3D ao Vivo -->
+<div id="startScreen">
+  <h1>🐥 CHICKBOLLAR 3D</h1>
+  <p style="font-size:11px; color:#cbd5e1; margin-bottom:8px;">Personalize sua Bola de Tênis Pintinho em 3D e entre na Arena!</p>
+
+  <div class="menu-card">
+    <input type="text" id="nickInput" class="menu-input" maxlength="14" value="PintinhoPro" placeholder="Digite seu Nickname...">
+
+    <div class="mode-row">
+      <button class="mode-chip active" data-mode="coop">🤝 CO-OP VALE</button>
+      <button class="mode-chip" data-mode="pvp">⚔️ PVP ARENA 3D</button>
+    </div>
+
+    <div class="network-panel">
+      <div class="network-title">🌐 MULTIPLAYER ONLINE — ATÉ 10 JOGADORES</div>
+      <div class="network-actions">
+        <button class="network-btn" id="createRoomBtn">CRIAR SALA</button>
+        <button class="network-btn" id="joinRoomBtn">ENTRAR NA SALA</button>
+      </div>
+      <input id="roomCodeInput" class="menu-input" maxlength="6" placeholder="CÓDIGO DA SALA" autocomplete="off" style="margin-top:7px;">
+      <div id="roomStatus">Conectando ao servidor...</div>
+      <div id="roomPlayers"></div>
+      <div class="network-actions" style="margin-top:7px;">
+        <button class="network-btn start" id="startOnlineBtn" style="display:none;">INICIAR PARTIDA</button>
+        <button class="network-btn leave" id="leaveRoomBtn" style="display:none;">SAIR DA SALA</button>
+      </div>
+    </div>
+
+    <!-- Abas do Estúdio de Customização -->
+    <div class="custom-tabs">
+      <button class="ctab active" data-tab="color">🎨 COR</button>
+      <button class="ctab" data-tab="hat">🎩 CHAPÉU</button>
+      <button class="ctab" data-tab="acc">🕶️ ACESSÓRIO</button>
+      <button class="ctab" data-tab="face">🐣 ROSTO</button>
+      <button class="ctab" data-tab="trail">✨ RASTRO</button>
+    </div>
+    <div class="custom-grid" id="customGrid"></div>
+
+    <button id="playBigBtn">▶️ JOGAR SOLO (OFFLINE)</button>
+    <p style="font-size:10px; color:#94a3b8; margin-top:8px;">
+      <b>PC:</b> WASD + Mouse + Espaço/Q/E/R/F • <b>Mobile:</b> Joysticks na tela
+    </p>
+  </div>
+</div>
+
+<!-- Modal Loja / Customizador In-Game -->
+<div id="modalBackdrop">
+  <div class="modal-box" id="modalContent"></div>
+</div>
+
+<script>
+// ==========================================
+// 1. CATÁLOGO DE CUSTOMIZAÇÃO
+// ==========================================
+const CUSTOM_CATALOG = {
+  color: [
+    { id: "tennis", name: "Verde Tênis", main: "#84cc16", dark: "#3f6212", seam: "#ffffff" },
+    { id: "chick",  name: "Amarelo Pintinho", main: "#facc15", dark: "#a16207", seam: "#fef9c3" },
+    { id: "ice",    name: "Azul Gelo", main: "#38bdf8", dark: "#0369a1", seam: "#e0f2fe" },
+    { id: "clay",   name: "Laranja Saibro", main: "#fb923c", dark: "#9a3412", seam: "#ffedd5" },
+    { id: "cosmic", name: "Roxo Cósmico", main: "#c084fc", dark: "#581c87", seam: "#f3e8ff" },
+    { id: "pink",   name: "Rosa Neon", main: "#f472b6", dark: "#9d174d", seam: "#fce7f3" }
+  ],
+  hat: [
+    { id: "none",   name: "Topete Padrão", icon: "🐥" },
+    { id: "cap",    name: "Boné Tenista", icon: "🧢" },
+    { id: "crown",  name: "Coroa Real", icon: "👑" },
+    { id: "tophat", name: "Cartola Chic", icon: "🎩" },
+    { id: "wizard", name: "Chapéu Mago", icon: "🧙" },
+    { id: "halo",   name: "Auréola Luz", icon: "😇" }
+  ],
+  acc: [
+    { id: "none",    name: "Sem Acessório", icon: "❌" },
+    { id: "shades",  name: "Óculos Chill", icon: "🕶️" },
+    { id: "monocle", name: "Monóculo Ouro", icon: "🧐" },
+    { id: "bandana", name: "Faixa Ninja", icon: "🥷" },
+    { id: "bowtie",  name: "Gravata Chique", icon: "🎀" },
+    { id: "visor",   name: "Visor Cyber", icon: "🤖" }
+  ],
+  face: [
+    { id: "chick",   name: "Pintinho Fofo", icon: "🐤" },
+    { id: "happy",   name: "Pintinho Feliz", icon: "🐥" },
+    { id: "angry",   name: "Pintinho Bravo", icon: "😠" },
+    { id: "troll",   name: "Trollface Clássico", icon: "😈" },
+    { id: "sleepy",  name: "Pintinho Chill", icon: "😌" },
+    { id: "star",    name: "Olhos Estrela", icon: "🤩" }
+  ],
+  trail: [
+    { id: "feathers", name: "Penas Amarelas", color: 0xfef08a },
+    { id: "fire",     name: "Chamas Fogo", color: 0xf97316 },
+    { id: "ice",      name: "Flocos Gelo", color: 0x38bdf8 },
+    { id: "sparkle",  name: "Estrelas Ouro", color: 0xfacc15 },
+    { id: "toxic",    name: "Energia Verde", color: 0xa3e635 },
+    { id: "void",     name: "Névoa Cósmica", color: 0xc084fc }
+  ]
+};
+
+const playerCustom = {
+  color: "tennis",
+  hat: "none",
+  acc: "none",
+  face: "chick", // Padrão: Pintinho (sem trollface)
+  trail: "feathers"
+};
+
+let activeCustomTab = "color";
+
+// ==========================================
+// 2. CONFIGURAÇÃO THREE.JS 3D PBR
+// ==========================================
+const canvas = document.getElementById('gameCanvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x3b4d7a);
+scene.fog = new THREE.FogExp2(0xd98a6c, 0.0085);
+
+const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 300);
+camera.position.set(0, 18, 22);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// Iluminação Cinematográfica Pôr do Sol
+const hemiLight = new THREE.HemisphereLight(0xffedd5, 0x365314, 0.85);
+scene.add(hemiLight);
+
+const sunLight = new THREE.DirectionalLight(0xfde68a, 1.45);
+sunLight.position.set(28, 42, -25);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.width = 1024;
+sunLight.shadow.mapSize.height = 1024;
+sunLight.shadow.camera.near = 5;
+sunLight.shadow.camera.far = 140;
+const d = 42;
+sunLight.shadow.camera.left = -d;
+sunLight.shadow.camera.right = d;
+sunLight.shadow.camera.top = d;
+sunLight.shadow.camera.bottom = -d;
+scene.add(sunLight);
+
+// ==========================================
+// 3. TEXTURAS PROCEDURAIS (FELTRO, ROSTO, MADEIRA)
+// ==========================================
+function createTennisBallTexture(colorObj, faceType) {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const g = c.getContext('2d');
+
+  // Base da bola
+  g.fillStyle = colorObj.main;
+  g.fillRect(0, 0, 512, 256);
+
+  // Granulação de feltro peludo
+  for (let i = 0; i < 6500; i++) {
+    g.fillStyle = Math.random() > 0.5 ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.14)";
+    g.fillRect(Math.random() * 512, Math.random() * 256, 2, 2);
+  }
+
+  // Costuras brancas da bola de tênis
+  g.strokeStyle = colorObj.seam;
+  g.lineWidth = 10;
+  g.beginPath();
+  g.arc(128, 128, 92, -1.1, 1.1);
+  g.stroke();
+  g.beginPath();
+  g.arc(384, 128, 92, Math.PI - 1.1, Math.PI + 1.1);
+  g.stroke();
+
+  // Rosto centralizado na frente da esfera (u = 0.5 -> x = 256, y = 128)
+  g.save();
+  g.translate(256, 128);
+
+  if (faceType === "troll") {
+    // Rosto Trollface opcional
+    g.strokeStyle = "#090d16";
+    g.fillStyle = "#090d16";
+    g.lineWidth = 4;
+    g.beginPath();
+    g.moveTo(-26, -34); g.quadraticCurveTo(0, -40, 26, -34);
+    g.moveTo(-20, -26); g.quadraticCurveTo(0, -31, 20, -26);
+    g.stroke();
+
+    g.fillStyle = "#fff";
+    g.beginPath(); g.ellipse(-18, -14, 13, 7, -0.1, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.beginPath(); g.ellipse(18, -14, 13, 7, 0.1, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = "#000";
+    g.beginPath(); g.arc(-22, -14, 4.5, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(14, -14, 4.5, 0, Math.PI * 2); g.fill();
+
+    g.fillStyle = "#fff";
+    g.beginPath();
+    g.moveTo(-40, 6); g.quadraticCurveTo(0, 20, 40, 4);
+    g.quadraticCurveTo(34, 38, 0, 38); g.quadraticCurveTo(-34, 38, -40, 6);
+    g.closePath(); g.fill(); g.stroke();
+    g.beginPath();
+    g.moveTo(-38, 20); g.quadraticCurveTo(0, 26, 38, 19);
+    for (let tx = -24; tx <= 24; tx += 12) {
+      g.moveTo(tx, 9); g.lineTo(tx, 34);
+    }
+    g.stroke();
+  } else {
+    // SKIN PADRÃO: CARA DE PINTINHO FOFO!
+    // Bochechas rosadas
+    g.fillStyle = "rgba(251, 113, 133, 0.65)";
+    g.beginPath(); g.ellipse(-34, 6, 11, 7, 0, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(34, 6, 11, 7, 0, 0, Math.PI * 2); g.fill();
+
+    // Olhos de pintinho
+    if (faceType === "sleepy") {
+      g.strokeStyle = "#0f172a";
+      g.lineWidth = 5;
+      g.beginPath();
+      g.arc(-22, -12, 10, 0.1, Math.PI - 0.1);
+      g.stroke();
+      g.beginPath();
+      g.arc(22, -12, 10, 0.1, Math.PI - 0.1);
+      g.stroke();
+    } else if (faceType === "star") {
+      g.fillStyle = "#fef08a";
+      g.strokeStyle = "#0f172a";
+      g.lineWidth = 3;
+      [-22, 22].forEach(ex => {
+        g.beginPath(); g.arc(ex, -14, 12, 0, Math.PI * 2); g.fill(); g.stroke();
+      });
+    } else {
+      [-22, 22].forEach(ex => {
+        g.fillStyle = "#0f172a";
+        g.beginPath(); g.arc(ex, -14, 11, 0, Math.PI * 2); g.fill();
+        // Brilho fofo nos olhos
+        g.fillStyle = "#ffffff";
+        g.beginPath(); g.arc(ex - 3.5, -18, 4, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.arc(ex + 3, -11, 2, 0, Math.PI * 2); g.fill();
+      });
+    }
+
+    // Sobrancelhas se for Pintinho Bravo
+    if (faceType === "angry") {
+      g.strokeStyle = "#0f172a";
+      g.lineWidth = 6;
+      g.beginPath();
+      g.moveTo(-36, -28); g.lineTo(-10, -20);
+      g.moveTo(36, -28); g.lineTo(10, -20);
+      g.stroke();
+    }
+
+    // Bico Laranja 2 partes (superior + inferior)
+    g.fillStyle = "#f97316";
+    g.strokeStyle = "#7c2d12";
+    g.lineWidth = 3.5;
+    // Parte superior do bico
+    g.beginPath();
+    g.moveTo(-18, 4);
+    g.quadraticCurveTo(0, -8, 18, 4);
+    g.quadraticCurveTo(0, 14, -18, 4);
+    g.closePath();
+    g.fill();
+    g.stroke();
+
+    // Parte inferior do bico
+    g.fillStyle = "#ea580c";
+    g.beginPath();
+    g.moveTo(-13, 6);
+    g.quadraticCurveTo(0, faceType === "happy" ? 24 : 18, 13, 6);
+    g.closePath();
+    g.fill();
+    g.stroke();
+  }
+
+  g.restore();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+// ==========================================
+// 4. CONSTRUTOR DO MODELO 3D CUSTOMIZÁVEL
+// ==========================================
+function buildChickBollar3D(custom = playerCustom, isBoss = false, bossHex = 0x38bdf8) {
+  const group = new THREE.Group();
+  const colorObj = CUSTOM_CATALOG.color.find(c => c.id === custom.color) || CUSTOM_CATALOG.color[0];
+
+  // Corpo Esférico Felpudo
+  const bodyGeo = new THREE.SphereGeometry(1.35, 32, 24);
+  const bodyTex = createTennisBallTexture(
+    isBoss ? { main: "#38bdf8", seam: "#ffffff" } : colorObj,
+    isBoss ? "troll" : custom.face
+  );
+  const bodyMat = new THREE.MeshStandardMaterial({
+    map: bodyTex,
+    roughness: 0.85,
+    metalness: 0.05,
+    color: isBoss ? bossHex : 0xffffff
+  });
+  const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
+  bodyMesh.rotation.y = -Math.PI / 2; // Alinha o centro da textura para +Z (frente)
+  bodyMesh.position.y = 1.75;
+  bodyMesh.castShadow = true;
+  bodyMesh.receiveShadow = true;
+  group.add(bodyMesh);
+
+  // Bracinhos fofos amarelos nos quadris
+  const armGeo = new THREE.SphereGeometry(0.42, 16, 12);
+  armGeo.scale(0.75, 1.35, 0.85);
+  const armMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.8 });
+  const leftArm = new THREE.Mesh(armGeo, armMat);
+  leftArm.position.set(-1.38, 1.55, 0.1);
+  leftArm.rotation.z = 0.45;
+  leftArm.castShadow = true;
+  group.add(leftArm);
+
+  const rightArm = new THREE.Mesh(armGeo, armMat);
+  rightArm.position.set(1.38, 1.55, 0.1);
+  rightArm.rotation.z = -0.45;
+  rightArm.castShadow = true;
+  group.add(rightArm);
+
+  // Perninhas de galinha laranjas + penugem
+  const legMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.6 });
+  const fluffMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.8 });
+  const legs = [];
+
+  [-0.48, 0.48].forEach(lx => {
+    const legPivot = new THREE.Group();
+    legPivot.position.set(lx, 0.65, 0);
+
+    const fluff = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), fluffMat);
+    fluff.position.y = -0.05;
+    legPivot.add(fluff);
+
+    const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.65, 10), legMat);
+    shin.position.y = -0.35;
+    shin.castShadow = true;
+    legPivot.add(shin);
+
+    // 3 dedos frontais
+    [-0.25, 0, 0.25].forEach(ang => {
+      const toe = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.07, 0.42), legMat);
+      toe.position.set(Math.sin(ang) * 0.14, -0.64, 0.18);
+      toe.rotation.y = ang;
+      legPivot.add(toe);
+    });
+
+    group.add(legPivot);
+    legs.push(legPivot);
+  });
+
+  // Chapéus & Topete 3D
+  const hatGroup = new THREE.Group();
+  hatGroup.position.set(0, 3.05, 0);
+  const hatId = isBoss ? "crown" : custom.hat;
+
+  if (hatId === "none") {
+    // Topete fofo de pintinho
+    const featherGeo = new THREE.ConeGeometry(0.16, 0.48, 8);
+    const f1 = new THREE.Mesh(featherGeo, fluffMat);
+    f1.position.set(0, 0.18, 0);
+    f1.rotation.x = -0.25;
+    const f2 = new THREE.Mesh(featherGeo, fluffMat);
+    f2.position.set(-0.14, 0.12, -0.06);
+    f2.rotation.z = 0.35;
+    hatGroup.add(f1, f2);
+  } else if (hatId === "cap") {
+    const capMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.6 });
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.78, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), capMat);
+    dome.position.y = -0.15;
+    const visor = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.78, 0.08, 16, 1, false, -0.8, 1.6), capMat);
+    visor.position.set(0, -0.14, 0.45);
+    hatGroup.add(dome, visor);
+  } else if (hatId === "crown") {
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.7, roughness: 0.25 });
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.55, 0.45, 8), goldMat);
+    base.position.y = 0.12;
+    hatGroup.add(base);
+    for (let i = 0; i < 6; i++) {
+      const a = (Math.PI * 2 / 6) * i;
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.35, 6), goldMat);
+      spike.position.set(Math.cos(a) * 0.52, 0.45, Math.sin(a) * 0.52);
+      hatGroup.add(spike);
+    }
+  } else if (hatId === "tophat") {
+    const blackMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.08, 20), blackMat);
+    const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.85, 20), blackMat);
+    cyl.position.y = 0.42;
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.14, 20), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+    band.position.y = 0.12;
+    hatGroup.add(brim, cyl, band);
+  } else if (hatId === "wizard") {
+    const wizMat = new THREE.MeshStandardMaterial({ color: 0x6d28d9, roughness: 0.6 });
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.07, 20), wizMat);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.65, 1.35, 16), wizMat);
+    cone.position.y = 0.65;
+    hatGroup.add(brim, cone);
+  } else if (hatId === "halo") {
+    const halo = new THREE.Mesh(
+      new THREE.TorusGeometry(0.62, 0.08, 10, 24),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a })
+    );
+    halo.rotation.x = Math.PI / 2;
+    halo.position.y = 0.42;
+    hatGroup.add(halo);
+  }
+  group.add(hatGroup);
+
+  // Acessórios Faciais 3D
+  const accGroup = new THREE.Group();
+  if (!isBoss) {
+    if (custom.acc === "shades") {
+      const glassMat = new THREE.MeshStandardMaterial({ color: 0x090d16, metalness: 0.8, roughness: 0.15 });
+      const lLens = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.28, 0.12), glassMat);
+      lLens.position.set(-0.34, 2.02, 1.28);
+      const rLens = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.28, 0.12), glassMat);
+      rLens.position.set(0.34, 2.02, 1.28);
+      const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.07, 0.1), glassMat);
+      bridge.position.set(0, 2.06, 1.3);
+      accGroup.add(lLens, rLens, bridge);
+    } else if (custom.acc === "monocle") {
+      const rim = new THREE.Mesh(
+        new THREE.TorusGeometry(0.24, 0.04, 8, 20),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.85, roughness: 0.2 })
+      );
+      rim.position.set(0.35, 2.02, 1.3);
+      accGroup.add(rim);
+    } else if (custom.acc === "bandana") {
+      const band = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.32, 1.32, 0.24, 24, 1, true),
+        new THREE.MeshStandardMaterial({ color: 0xdc2626, side: THREE.DoubleSide })
+      );
+      band.position.y = 2.38;
+      accGroup.add(band);
+    } else if (custom.acc === "bowtie") {
+      const bowMat = new THREE.MeshStandardMaterial({ color: 0xec4899 });
+      const b1 = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.35, 6), bowMat);
+      b1.rotation.z = -Math.PI / 2;
+      b1.position.set(-0.18, 1.15, 1.24);
+      const b2 = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.35, 6), bowMat);
+      b2.rotation.z = Math.PI / 2;
+      b2.position.set(0.18, 1.15, 1.24);
+      accGroup.add(b1, b2);
+    } else if (custom.acc === "visor") {
+      const visor = new THREE.Mesh(
+        new THREE.BoxGeometry(1.15, 0.26, 0.25),
+        new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x0891b2, emissiveIntensity: 0.7 })
+      );
+      visor.position.set(0, 2.02, 1.28);
+      accGroup.add(visor);
+    }
+  }
+  group.add(accGroup);
+
+  // Escudo Esférico Translúcido
+  const shieldMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(1.95, 20, 16),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.26, wireframe: true })
+  );
+  shieldMesh.position.y = 1.75;
+  shieldMesh.visible = false;
+  group.add(shieldMesh);
+
+  group.userData = { legs, shieldMesh, bodyMesh };
+  return group;
+}
+
+// ==========================================
+// 5. CONSTRUÇÃO DO MUNDO 3D (VALE DO PÔR DO SOL)
+// ==========================================
+const WORLD_HALF = 44;
+
+// Gramado Principal
+const groundMat = new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.9 });
+const groundMesh = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), groundMat);
+groundMesh.rotation.x = -Math.PI / 2;
+groundMesh.receiveShadow = true;
+scene.add(groundMesh);
+
+// Grande Deck de Madeira Central
+const deckMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.75 });
+const deckMesh = new THREE.Mesh(new THREE.BoxGeometry(34, 0.4, 28), deckMat);
+deckMesh.position.set(0, 0.2, 0);
+deckMesh.receiveShadow = true;
+deckMesh.castShadow = true;
+scene.add(deckMesh);
+
+// Tábuas do Deck
+const plankMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.8 });
+for (let z = -13; z <= 13; z += 2) {
+  const line = new THREE.Mesh(new THREE.BoxGeometry(33.8, 0.04, 0.14), plankMat);
+  line.position.set(0, 0.41, z);
+  scene.add(line);
+}
+
+// Rio Brilhante e Ponte de Madeira
+const riverMesh = new THREE.Mesh(
+  new THREE.BoxGeometry(7, 0.12, 160),
+  new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.15, metalness: 0.5 })
+);
+riverMesh.position.set(25, 0.06, 0);
+scene.add(riverMesh);
+
+const bridgeMesh = new THREE.Mesh(new THREE.BoxGeometry(11, 0.45, 6.5), deckMat);
+bridgeMesh.position.set(25, 0.28, 4);
+bridgeMesh.castShadow = true;
+bridgeMesh.receiveShadow = true;
+scene.add(bridgeMesh);
+
+// Sol Poente Gigante & Montanhas ao Fundo
+const sunOrb = new THREE.Mesh(
+  new THREE.SphereGeometry(9, 24, 24),
+  new THREE.MeshBasicMaterial({ color: 0xfef08a })
+);
+sunOrb.position.set(-15, 26, -85);
+scene.add(sunOrb);
+
+const mountainMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 });
+[[-45, -65, 28], [-12, -72, 34], [24, -68, 26], [55, -62, 30]].forEach(([mx, mz, mh]) => {
+  const m = new THREE.Mesh(new THREE.ConeGeometry(22, mh, 6), mountainMat);
+  m.position.set(mx, mh / 2 - 1, mz);
+  scene.add(m);
+});
+
+// Árvores Pinheiros 3D e Flores Silvestres
+const trunkMat = new THREE.MeshStandardMaterial({ color: 0x451a03 });
+const leafMat = new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.8 });
+[
+  [-24, -22], [18, -24], [-26, 18], [16, 22], [-34, 0], [35, -15], [35, 20], [0, -28]
+].forEach(([tx, tz]) => {
+  const tree = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.65, 2.5, 8), trunkMat);
+  trunk.position.y = 1.25;
+  trunk.castShadow = true;
+  const c1 = new THREE.Mesh(new THREE.ConeGeometry(2.4, 4.2, 8), leafMat);
+  c1.position.y = 3.8;
+  c1.castShadow = true;
+  const c2 = new THREE.Mesh(new THREE.ConeGeometry(1.8, 3.4, 8), leafMat);
+  c2.position.y = 5.8;
+  c2.castShadow = true;
+  tree.add(trunk, c1, c2);
+  tree.position.set(tx, 0, tz);
+  scene.add(tree);
+});
+
+// Flores coloridas ao redor do deck
+const flowerColors = [0xffffff, 0xfacc15, 0xc084fc, 0xfb923c];
+for (let i = 0; i < 90; i++) {
+  const fx = (Math.random() - 0.5) * 76;
+  const fz = (Math.random() - 0.5) * 76;
+  if (Math.abs(fx) < 18 && Math.abs(fz) < 15) continue;
+  if (Math.abs(fx - 25) < 4.5) continue;
+  const fl = new THREE.Mesh(
+    new THREE.SphereGeometry(0.24, 6, 6),
+    new THREE.MeshBasicMaterial({ color: flowerColors[i % flowerColors.length] })
+  );
+  fl.position.set(fx, 0.2, fz);
+  scene.add(fl);
+}
+
+// 3 NPCs 3D de Suporte no Deck (Cadeira Cura, Caneca Café, Óculos Shield)
+const NPCS = [
+  { id: "chair", x: -9, z: -6, color: 0xd97706 },
+  { id: "mug",   x: 9,  z: -6, color: 0xfacc15 },
+  { id: "glass", x: 32, z: 4,  color: 0x38bdf8 }
+];
+NPCS.forEach(n => {
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(1.3, 1.7, 24),
+    new THREE.MeshBasicMaterial({ color: n.color, side: THREE.DoubleSide })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(n.x, 0.45, n.z);
+  scene.add(ring);
+
+  const orb = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.65, 0),
+    new THREE.MeshStandardMaterial({ color: n.color, emissive: n.color, emissiveIntensity: 0.4 })
+  );
+  orb.position.set(n.x, 1.4, n.z);
+  scene.add(orb);
+  n.orb = orb;
+});
+
+// ==========================================
+// 6. ESTADO DO JOGO, COMBATE & PVP
+// ==========================================
+const state = {
+  running: false,
+  paused: false,
+  mode: "coop",
+  nick: "PintinhoPro",
+  balls: 0,
+  kills: 0,
+  startTime: 0,
+  elapsed: 0,
+  bossTimer: 22,
+  autoFire: true,
+  moveVec: { x: 0, z: 0 },
+  aimVec: { x: 0, z: 1, active: false },
+  keys: {},
+  player: {
+    x: 0, z: 0, hp: 100, maxHp: 100,
+    speed: 0.24, fireRate: 280, lastShot: 0,
+    damage: 22, multiShot: 1,
+    dashCd: 0, shieldCd: 0, shieldTime: 0,
+    waveCd: 0, meteorCd: 0, totemCd: 0,
+    coffeeTime: 0, glassTime: 0
+  },
+  bullets: [],
+  enemyBullets: [],
+  enemies: [],
+  rivals: [],
+  pickups: [],
+  totems: [],
+  particles: [],
+  boss: null
+};
+
+// ==========================================
+// MULTIPLAYER: salas e sincronização visual
+// ==========================================
+const network = {
+  socket: null,
+  roomCode: null,
+  isHost: false,
+  lastSentAt: 0,
+  remotePlayers: new Map()
+};
+
+function setRoomStatus(message) {
+  const el = document.getElementById('roomStatus');
+  if (el) el.textContent = message;
+}
+
+function createNameSprite(nick) {
+  const c = document.createElement('canvas');
+  c.width = 320; c.height = 80;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+  ctx.beginPath();
+  ctx.roundRect(8, 8, 304, 64, 16);
+  ctx.fill();
+  ctx.strokeStyle = '#fde047'; ctx.lineWidth = 4; ctx.stroke();
+  ctx.fillStyle = '#ffffff'; ctx.font = 'bold 32px Arial';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(String(nick || 'Jogador').slice(0, 14), 160, 42);
+  const texture = new THREE.CanvasTexture(c);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false }));
+  sprite.scale.set(4.2, 1.05, 1);
+  sprite.position.set(0, 4.25, 0);
+  return sprite;
+}
+
+function clearRemotePlayers() {
+  for (const entry of network.remotePlayers.values()) scene.remove(entry.mesh);
+  network.remotePlayers.clear();
+}
+
+function syncRemotePlayers(players) {
+  if (!Array.isArray(players)) return;
+  const activeIds = new Set();
+  players.forEach(remote => {
+    if (!remote || !remote.id || (network.socket && remote.id === network.socket.id)) return;
+    activeIds.add(remote.id);
+    const safeCustom = remote.custom && typeof remote.custom === 'object' ? remote.custom : {};
+    const custom = {
+      color: CUSTOM_CATALOG.color.some(x => x.id === safeCustom.color) ? safeCustom.color : 'tennis',
+      hat: CUSTOM_CATALOG.hat.some(x => x.id === safeCustom.hat) ? safeCustom.hat : 'none',
+      acc: CUSTOM_CATALOG.acc.some(x => x.id === safeCustom.acc) ? safeCustom.acc : 'none',
+      face: CUSTOM_CATALOG.face.some(x => x.id === safeCustom.face) ? safeCustom.face : 'chick',
+      trail: CUSTOM_CATALOG.trail.some(x => x.id === safeCustom.trail) ? safeCustom.trail : 'feathers'
+    };
+    const customKey = JSON.stringify(custom);
+    let entry = network.remotePlayers.get(remote.id);
+    if (!entry || entry.customKey !== customKey) {
+      if (entry) scene.remove(entry.mesh);
+      const mesh = buildChickBollar3D(custom);
+      mesh.add(createNameSprite(remote.nick));
+      scene.add(mesh);
+      entry = { mesh, customKey };
+      network.remotePlayers.set(remote.id, entry);
+    }
+    const x = Number.isFinite(remote.x) ? remote.x : 0;
+    const z = Number.isFinite(remote.z) ? remote.z : 0;
+    entry.mesh.position.lerp(new THREE.Vector3(x, 0.2, z), 0.72);
+    if (Number.isFinite(remote.rotation)) entry.mesh.rotation.y = remote.rotation;
+  });
+  for (const [id, entry] of network.remotePlayers.entries()) {
+    if (!activeIds.has(id)) { scene.remove(entry.mesh); network.remotePlayers.delete(id); }
+  }
+}
+
+function updateRoomPanel(room) {
+  if (!room) return;
+  network.roomCode = room.code || network.roomCode;
+  network.isHost = !!(network.socket && room.hostId === network.socket.id);
+  if (room.mode) {
+    state.mode = room.mode;
+    document.querySelectorAll('.mode-chip').forEach(btn => btn.classList.toggle('active', btn.dataset.mode === state.mode));
+  }
+  const players = Array.isArray(room.players) ? room.players : [];
+  setRoomStatus(`SALA ${room.code}\n${players.length}/10 jogadores · ${network.isHost ? 'Você é o anfitrião' : 'Aguardando o anfitrião'}`);
+  document.getElementById('roomPlayers').textContent = players.map(p => p.nick).join('  •  ');
+  document.getElementById('startOnlineBtn').style.display = network.isHost ? 'block' : 'none';
+  document.getElementById('leaveRoomBtn').style.display = 'block';
+  document.getElementById('roomCodeInput').value = room.code || '';
+  syncRemotePlayers(players);
+}
+
+function connectMultiplayer() {
+  if (network.socket) return network.socket;
+  if (typeof io !== 'function') {
+    setRoomStatus('Abra o jogo pelo endereço hospedado no servidor para usar o multiplayer.');
+    return null;
+  }
+  network.socket = io({ transports: ['websocket', 'polling'] });
+  network.socket.on('connect', () => setRoomStatus('Conectado! Crie uma sala ou digite um código.'));
+  network.socket.on('connect_error', () => setRoomStatus('Não foi possível conectar. Confira a hospedagem do servidor.'));
+  network.socket.on('disconnect', () => {
+    clearRemotePlayers();
+    network.roomCode = null; network.isHost = false;
+    document.getElementById('startOnlineBtn').style.display = 'none';
+    document.getElementById('leaveRoomBtn').style.display = 'none';
+    setRoomStatus('Conexão perdida. Recarregue a página para tentar novamente.');
+  });
+  network.socket.on('room:update', updateRoomPanel);
+  network.socket.on('players:update', syncRemotePlayers);
+  network.socket.on('game:start', data => {
+    if (data && data.mode) state.mode = data.mode;
+    document.querySelectorAll('.mode-chip').forEach(btn => btn.classList.toggle('active', btn.dataset.mode === state.mode));
+    startGameLocal(true);
+    toast('🌐 PARTIDA ONLINE INICIADA!');
+  });
+  network.socket.on('room:closed', () => {
+    network.roomCode = null; network.isHost = false; clearRemotePlayers();
+    document.getElementById('startOnlineBtn').style.display = 'none';
+    document.getElementById('leaveRoomBtn').style.display = 'none';
+    setRoomStatus('A sala foi encerrada pelo servidor.');
+  });
+  return network.socket;
+}
+
+function requestRoom(action) {
+  const socket = connectMultiplayer();
+  if (!socket) return;
+  if (!socket.connected) { setRoomStatus('Conectando... tente novamente em alguns segundos.'); return; }
+  const nick = document.getElementById('nickInput').value.trim() || 'PintinhoPro';
+  state.nick = nick;
+  const payload = { nick, mode: state.mode, custom: playerCustom };
+  if (action === 'join') payload.code = document.getElementById('roomCodeInput').value.trim().toUpperCase();
+  setRoomStatus(action === 'create' ? 'Criando sala...' : 'Procurando sala...');
+  socket.emit(action === 'create' ? 'room:create' : 'room:join', payload, result => {
+    if (!result || !result.ok) { setRoomStatus(result && result.error ? result.error : 'Não foi possível entrar na sala.'); return; }
+    network.roomCode = result.room.code;
+    updateRoomPanel(result.room);
+    toast(action === 'create' ? 'SALA CRIADA!' : 'ENTROU NA SALA!');
+  });
+}
+
+function sendNetworkPlayerState() {
+  if (!network.socket || !network.socket.connected || !network.roomCode || !state.running) return;
+  const now = Date.now();
+  if (now - network.lastSentAt < 100) return;
+  network.lastSentAt = now;
+  network.socket.emit('player:update', {
+    nick: state.nick,
+    x: state.player.x,
+    z: state.player.z,
+    rotation: playerMesh.rotation.y,
+    custom: playerCustom
+  });
+}
+
+function startOnlineMatch() {
+  if (!network.socket || !network.roomCode || !network.isHost) return;
+  network.socket.emit('room:start', {}, result => {
+    if (!result || !result.ok) toast(result && result.error ? result.error : 'Não foi possível iniciar.');
+  });
+}
+
+function leaveOnlineRoom() {
+  if (network.socket && network.roomCode) network.socket.emit('room:leave');
+  network.roomCode = null; network.isHost = false; clearRemotePlayers();
+  document.getElementById('startOnlineBtn').style.display = 'none';
+  document.getElementById('leaveRoomBtn').style.display = 'none';
+  setRoomStatus('Você saiu da sala.');
+}
+
+let playerMesh = buildChickBollar3D(playerCustom);
+scene.add(playerMesh);
+
+function rebuildPlayerMesh() {
+  const pos = playerMesh.position.clone();
+  const rotY = playerMesh.rotation.y;
+  scene.remove(playerMesh);
+  playerMesh = buildChickBollar3D(playerCustom);
+  playerMesh.position.copy(pos);
+  playerMesh.rotation.y = rotY;
+  scene.add(playerMesh);
+}
+
+const UPGRADES = [
+  { name: "Raquete Titânio (+Dano)", cost: 10, lvl: 1, fn: () => state.player.damage += 12 },
+  { name: "Tênis Turbo (+Velocidade)", cost: 12, lvl: 1, fn: () => state.player.speed += 0.035 },
+  { name: "Saque Múltiplo (+Bolas)", cost: 22, lvl: 1, fn: () => state.player.multiShot = Math.min(5, state.player.multiShot + 1) },
+  { name: "Café Duplo (+Cadência)", cost: 15, lvl: 1, fn: () => state.player.fireRate = Math.max(110, state.player.fireRate - 45) },
+  { name: "Vida Extra (+40 HP)", cost: 15, lvl: 1, fn: () => { state.player.maxHp += 40; state.player.hp = state.player.maxHp; } }
+];
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.style.display = 'none', 2200);
+}
+
+function spawn3DParticles(x, y, z, colorHex, count = 8) {
+  const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+  const geo = new THREE.BoxGeometry(0.24, 0.24, 0.24);
+  for (let i = 0; i < count; i++) {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    scene.add(m);
+    const a = Math.random() * Math.PI * 2;
+    const sp = 0.08 + Math.random() * 0.16;
+    state.particles.push({
+      mesh: m,
+      vx: Math.cos(a) * sp,
+      vy: 0.08 + Math.random() * 0.14,
+      vz: Math.sin(a) * sp,
+      life: 24
+    });
+  }
+}
+
+function spawnBullet(x, z, vx, vz, dmg, isMeteor = false, fromEnemy = false, colorHex = 0xbef264) {
+  const mesh = new THREE.Mesh(
+    new THREE.SphereGeometry(isMeteor ? 0.65 : 0.28, 10, 10),
+    new THREE.MeshBasicMaterial({ color: isMeteor ? 0xf97316 : colorHex })
+  );
+  mesh.position.set(x, 1.5, z);
+  scene.add(mesh);
+  const obj = { mesh, x, z, vx, vz, dmg, isMeteor, life: 75 };
+  if (fromEnemy) state.enemyBullets.push(obj);
+  else state.bullets.push(obj);
+}
+
+function shoot() {
+  const p = state.player;
+  const now = Date.now();
+  const rate = p.coffeeTime > 0 ? p.fireRate * 0.55 : p.fireRate;
+  if (now - p.lastShot < rate) return;
+
+  let ang = Math.atan2(state.aimVec.x, state.aimVec.z);
+  if (!state.aimVec.active && state.autoFire && state.mode === "coop") {
+    const target = state.boss || state.enemies[0];
+    if (!target) return;
+    ang = Math.atan2(target.x - p.x, target.z - p.z);
+  } else if (!state.aimVec.active) {
+    return;
+  }
+
+  p.lastShot = now;
+  playerMesh.rotation.y = ang;
+  const spread = 0.16;
+  for (let i = 0; i < p.multiShot; i++) {
+    const a = ang + (i - (p.multiShot - 1) / 2) * spread;
+    const dmg = p.glassTime > 0 ? p.damage * 1.5 : p.damage;
+    spawnBullet(p.x, p.z, Math.sin(a) * 0.62, Math.cos(a) * 0.62, dmg, false, false, 0xbef264);
+  }
+}
+
+function useDash() {
+  const p = state.player;
+  if (p.dashCd > 0) return;
+  p.dashCd = 65;
+  const dx = state.moveVec.x || state.aimVec.x;
+  const dz = state.moveVec.z || state.aimVec.z;
+  const len = Math.hypot(dx, dz) || 1;
+  const trailObj = CUSTOM_CATALOG.trail.find(t => t.id === playerCustom.trail) || CUSTOM_CATALOG.trail[0];
+  spawn3DParticles(p.x, 1.2, p.z, trailObj.color, 14);
+  p.x += (dx / len) * 6.5;
+  p.z += (dz / len) * 6.5;
+}
+
+function useShield() {
+  const p = state.player;
+  if (p.shieldCd > 0) return;
+  p.shieldCd = 320;
+  p.shieldTime = 160;
+  toast("🛡️ ESCUDO 3D ATIVADO!");
+}
+
+function useWave() {
+  const p = state.player;
+  if (p.waveCd > 0) return;
+  p.waveCd = 280;
+  for (let i = 0; i < 18; i++) {
+    const a = (Math.PI * 2 / 18) * i;
+    spawnBullet(p.x, p.z, Math.sin(a) * 0.55, Math.cos(a) * 0.55, p.damage * 1.8, false, false, 0x38bdf8);
+  }
+  toast("🌀 ONDA CHICKBOLLAR!");
+}
+
+function useMeteor() {
+  const p = state.player;
+  if (p.meteorCd > 0) return;
+  p.meteorCd = 380;
+  const ang = playerMesh.rotation.y;
+  spawnBullet(p.x, p.z, Math.sin(ang) * 0.52, Math.cos(ang) * 0.52, p.damage * 3.5, true, false, 0xf97316);
+}
+
+function useTotem() {
+  const p = state.player;
+  if (p.totemCd > 0) return;
+  p.totemCd = 460;
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(2.6, 3.1, 28),
+    new THREE.MeshBasicMaterial({ color: 0x84cc16, side: THREE.DoubleSide })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(p.x, 0.48, p.z);
+  scene.add(ring);
+  state.totems.push({ mesh: ring, x: p.x, z: p.z, life: 360 });
+  toast("🌿 TOTEM DE CURA PLANTADO!");
+}
+
+function spawnEnemy() {
+  const a = Math.random() * Math.PI * 2;
+  const dist = 22 + Math.random() * 8;
+  const ex = Math.max(-WORLD_HALF, Math.min(WORLD_HALF, state.player.x + Math.cos(a) * dist));
+  const ez = Math.max(-WORLD_HALF, Math.min(WORLD_HALF, state.player.z + Math.sin(a) * dist));
+  const mesh = new THREE.Mesh(
+    new THREE.SphereGeometry(0.95, 16, 12),
+    new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.6 })
+  );
+  mesh.position.set(ex, 1.1, ez);
+  mesh.castShadow = true;
+  scene.add(mesh);
+  state.enemies.push({ mesh, x: ex, z: ez, hp: 40, speed: 0.11 });
+}
+
+function spawnBoss() {
+  const mesh = buildChickBollar3D({ color: "ice", hat: "crown", acc: "none", face: "troll" }, true, 0x38bdf8);
+  mesh.scale.set(1.85, 1.85, 1.85);
+  const bx = state.player.x;
+  const bz = Math.max(-WORLD_HALF + 4, state.player.z - 16);
+  mesh.position.set(bx, 0, bz);
+  scene.add(mesh);
+  state.boss = { mesh, x: bx, z: bz, hp: 420, maxHp: 420, speed: 0.1, timer: 0 };
+  document.getElementById('bossBarWrap').style.display = 'block';
+  document.getElementById('bossTitle').textContent = "❄️ FROST TROLLBOLLAR CHEGOU!";
+  toast("⚠️ BOSS CHEGOU NA ARENA!");
+}
+
+function spawnRival() {
+  const rivalStyles = [
+    { color: "clay", hat: "cap", acc: "shades", face: "angry" },
+    { color: "cosmic", hat: "wizard", acc: "visor", face: "troll" },
+    { color: "pink", hat: "crown", acc: "monocle", face: "happy" }
+  ];
+  const st = rivalStyles[state.rivals.length % rivalStyles.length];
+  const mesh = buildChickBollar3D(st, false);
+  const rx = (Math.random() - 0.5) * 26;
+  const rz = (Math.random() - 0.5) * 22;
+  mesh.position.set(rx, 0, rz);
+  scene.add(mesh);
+  state.rivals.push({ mesh, x: rx, z: rz, hp: 110, timer: 0 });
+}
+
+// ==========================================
+// 7. LOOP DE ATUALIZAÇÃO 3D
+// ==========================================
+function updateGame() {
+  // Girar personagem no menu inicial para visualizar a customização em 3D!
+  if (!state.running) {
+    playerMesh.rotation.y += 0.025;
+    camera.position.lerp(new THREE.Vector3(0, 4.2, 8.5), 0.1);
+    camera.lookAt(0, 2.0, 0);
+    return;
+  }
+  if (state.paused) return;
+
+  state.elapsed = (Date.now() - state.startTime) / 1000;
+  const p = state.player;
+
+  if (p.dashCd > 0) p.dashCd--;
+  if (p.shieldCd > 0) p.shieldCd--;
+  if (p.shieldTime > 0) p.shieldTime--;
+  if (p.waveCd > 0) p.waveCd--;
+  if (p.meteorCd > 0) p.meteorCd--;
+  if (p.totemCd > 0) p.totemCd--;
+  if (p.coffeeTime > 0) p.coffeeTime--;
+  if (p.glassTime > 0) p.glassTime--;
+
+  playerMesh.userData.shieldMesh.visible = p.shieldTime > 0 || p.glassTime > 0;
+
+  // Cooldowns HUD
+  const setCd = (id, val) => {
+    const el = document.getElementById(id);
+    if (val > 0) { el.style.display = 'flex'; el.textContent = Math.ceil(val / 60) + 's'; }
+    else el.style.display = 'none';
+  };
+  setCd('cdDash', p.dashCd);
+  setCd('cdShield', p.shieldCd);
+  setCd('cdWave', p.waveCd);
+  setCd('cdMeteor', p.meteorCd);
+  setCd('cdTotem', p.totemCd);
+
+  // Teclado PC + Joystick Mobile
+  let mx = state.moveVec.x;
+  let mz = state.moveVec.z;
+  if (state.keys['KeyW'] || state.keys['ArrowUp']) mz -= 1;
+  if (state.keys['KeyS'] || state.keys['ArrowDown']) mz += 1;
+  if (state.keys['KeyA'] || state.keys['ArrowLeft']) mx -= 1;
+  if (state.keys['KeyD'] || state.keys['ArrowRight']) mx += 1;
+
+  const moving = Math.hypot(mx, mz) > 0.08;
+  if (moving) {
+    const len = Math.hypot(mx, mz);
+    p.x += (mx / len) * p.speed;
+    p.z += (mz / len) * p.speed;
+    if (!state.aimVec.active) {
+      playerMesh.rotation.y = Math.atan2(mx, mz);
+    }
+    // Animação das perninhas de pintinho + partículas do rastro
+    const swing = Math.sin(Date.now() * 0.018) * 0.55;
+    playerMesh.userData.legs[0].rotation.x = swing;
+    playerMesh.userData.legs[1].rotation.x = -swing;
+
+    if (Math.random() < 0.25) {
+      const tr = CUSTOM_CATALOG.trail.find(t => t.id === playerCustom.trail) || CUSTOM_CATALOG.trail[0];
+      spawn3DParticles(p.x, 0.7, p.z, tr.color, 1);
+    }
+  } else {
+    playerMesh.userData.legs[0].rotation.x = 0;
+    playerMesh.userData.legs[1].rotation.x = 0;
+  }
+
+  p.x = Math.max(-WORLD_HALF, Math.min(WORLD_HALF, p.x));
+  p.z = Math.max(-WORLD_HALF, Math.min(WORLD_HALF, p.z));
+  playerMesh.position.set(p.x, 0.2, p.z);
+  sendNetworkPlayerState();
+
+  // Câmera Isométrica 3D seguindo o ChickBollar
+  camera.position.lerp(new THREE.Vector3(p.x, 19, p.z + 21), 0.14);
+  camera.lookAt(p.x, 1.4, p.z);
+
+  // NPCs e Totens
+  NPCS.forEach(n => {
+    n.orb.rotation.y += 0.03;
+    if (Math.hypot(p.x - n.x, p.z - n.z) < 2.4) {
+      if (n.id === "chair") p.hp = Math.min(p.maxHp, p.hp + 0.35);
+      if (n.id === "mug") p.coffeeTime = 240;
+      if (n.id === "glass") p.glassTime = 240;
+    }
+  });
+  for (let i = state.totems.length - 1; i >= 0; i--) {
+    const t = state.totems[i];
+    t.life--;
+    if (Math.hypot(p.x - t.x, p.z - t.z) < 3.4) p.hp = Math.min(p.maxHp, p.hp + 0.4);
+    if (t.life <= 0) { scene.remove(t.mesh); state.totems.splice(i, 1); }
+  }
+
+  shoot();
+
+  // Spawns Co-op vs PvP Arena 3D
+  if (state.mode === "coop") {
+    if (!state.boss) {
+      state.bossTimer -= 1 / 60;
+      if (Math.random() < 0.04) spawnEnemy();
+      if (state.bossTimer <= 0) spawnBoss();
+    }
+  } else if (!network.roomCode) {
+    while (state.rivals.length < 3) spawnRival();
+    state.rivals.forEach(rv => {
+      rv.timer++;
+      const a = Math.atan2(p.x - rv.x, p.z - rv.z);
+      rv.x += Math.sin(a + Math.sin(rv.timer * 0.04)) * 0.14;
+      rv.z += Math.cos(a + Math.sin(rv.timer * 0.04)) * 0.14;
+      rv.mesh.position.set(rv.x, 0.2, rv.z);
+      rv.mesh.rotation.y = a;
+      if (rv.timer % 65 === 0) {
+        spawnBullet(rv.x, rv.z, Math.sin(a) * 0.45, Math.cos(a) * 0.45, 10, false, true, 0xf97316);
+      }
+    });
+  }
+
+  // Projéteis do Jogador
+  for (let i = state.bullets.length - 1; i >= 0; i--) {
+    const b = state.bullets[i];
+    b.x += b.vx; b.z += b.vz; b.life--;
+    b.mesh.position.set(b.x, 1.5, b.z);
+    if (b.life <= 0) { scene.remove(b.mesh); state.bullets.splice(i, 1); continue; }
+
+    // Acerto em Inimigos
+    for (let j = state.enemies.length - 1; j >= 0; j--) {
+      const e = state.enemies[j];
+      if (Math.hypot(b.x - e.x, b.z - e.z) < 1.3) {
+        e.hp -= b.dmg;
+        spawn3DParticles(e.x, 1.2, e.z, 0xef4444, 5);
+        scene.remove(b.mesh); state.bullets.splice(i, 1);
+        if (e.hp <= 0) {
+          const pkMesh = new THREE.Mesh(
+            new THREE.SphereGeometry(0.45, 10, 10),
+            new THREE.MeshStandardMaterial({ color: 0xbef264, emissive: 0x4d7c0f })
+          );
+          pkMesh.position.set(e.x, 0.8, e.z);
+          scene.add(pkMesh);
+          state.pickups.push({ mesh: pkMesh, x: e.x, z: e.z, val: 2 });
+          scene.remove(e.mesh); state.enemies.splice(j, 1);
+        }
+        break;
+      }
+    }
+
+    // Acerto em Rivais PvP
+    for (let j = state.rivals.length - 1; j >= 0; j--) {
+      const rv = state.rivals[j];
+      if (state.bullets[i] && Math.hypot(b.x - rv.x, b.z - rv.z) < 1.6) {
+        rv.hp -= b.dmg;
+        spawn3DParticles(rv.x, 1.5, rv.z, 0xfacc15, 6);
+        scene.remove(b.mesh); state.bullets.splice(i, 1);
+        if (rv.hp <= 0) {
+          state.kills++;
+          state.balls += 12;
+          spawn3DParticles(rv.x, 1.5, rv.z, 0xfacc15, 18);
+          toast("💀 ABATE NO PVP! +12 🎾");
+          scene.remove(rv.mesh); state.rivals.splice(j, 1);
+        }
+        break;
+      }
+    }
+
+    // Acerto no Boss
+    if (state.boss && state.bullets[i]) {
+      const boss = state.boss;
+      if (Math.hypot(b.x - boss.x, b.z - boss.z) < 2.6) {
+        boss.hp -= b.dmg;
+        spawn3DParticles(b.x, 1.8, b.z, 0x38bdf8, 6);
+        scene.remove(b.mesh); state.bullets.splice(i, 1);
+        if (boss.hp <= 0) {
+          state.balls += 35;
+          state.kills += 3;
+          spawn3DParticles(boss.x, 2, boss.z, 0xfacc15, 25);
+          scene.remove(boss.mesh);
+          state.boss = null;
+          state.bossTimer = 22;
+          document.getElementById('bossBarWrap').style.display = 'none';
+          toast("🏆 BOSS DERROTADO! +35 🎾");
+        }
+      }
+    }
+  }
+
+  // Inimigos
+  for (let i = state.enemies.length - 1; i >= 0; i--) {
+    const e = state.enemies[i];
+    const a = Math.atan2(p.x - e.x, p.z - e.z);
+    e.x += Math.sin(a) * e.speed;
+    e.z += Math.cos(a) * e.speed;
+    e.mesh.position.set(e.x, 1.1, e.z);
+    if (Math.hypot(p.x - e.x, p.z - e.z) < 1.8 && p.shieldTime <= 0 && p.glassTime <= 0) {
+      p.hp -= 0.4;
+    }
+  }
+
+  // Boss
+  if (state.boss) {
+    const boss = state.boss;
+    boss.timer++;
+    const a = Math.atan2(p.x - boss.x, p.z - boss.z);
+    boss.x += Math.sin(a) * boss.speed;
+    boss.z += Math.cos(a) * boss.speed;
+    boss.mesh.position.set(boss.x, 0.2, boss.z);
+    boss.mesh.rotation.y = a;
+    if (boss.timer % 60 === 0) {
+      for (let k = 0; k < 8; k++) {
+        const ang = a + (Math.PI * 2 / 8) * k;
+        spawnBullet(boss.x, boss.z, Math.sin(ang) * 0.4, Math.cos(ang) * 0.4, 12, false, true, 0x38bdf8);
+      }
+    }
+    document.getElementById('bossFill').style.width = Math.max(0, (boss.hp / boss.maxHp) * 100) + '%';
+  }
+
+  // Projéteis Inimigos
+  for (let i = state.enemyBullets.length - 1; i >= 0; i--) {
+    const eb = state.enemyBullets[i];
+    eb.x += eb.vx; eb.z += eb.vz; eb.life--;
+    eb.mesh.position.set(eb.x, 1.5, eb.z);
+    if (eb.life <= 0) { scene.remove(eb.mesh); state.enemyBullets.splice(i, 1); continue; }
+    if (Math.hypot(eb.x - p.x, eb.z - p.z) < 1.5) {
+      if (p.shieldTime <= 0 && p.glassTime <= 0) p.hp -= eb.dmg;
+      scene.remove(eb.mesh); state.enemyBullets.splice(i, 1);
+    }
+  }
+
+  // Coletar Bolas
+  for (let i = state.pickups.length - 1; i >= 0; i--) {
+    const pk = state.pickups[i];
+    pk.mesh.rotation.y += 0.06;
+    if (Math.hypot(p.x - pk.x, p.z - pk.z) < 2.2) {
+      state.balls += pk.val;
+      scene.remove(pk.mesh); state.pickups.splice(i, 1);
+    }
+  }
+
+  // Partículas 3D
+  for (let i = state.particles.length - 1; i >= 0; i--) {
+    const pt = state.particles[i];
+    pt.mesh.position.x += pt.vx;
+    pt.mesh.position.y += pt.vy;
+    pt.mesh.position.z += pt.vz;
+    pt.vy -= 0.01;
+    pt.life--;
+    if (pt.life <= 0) { scene.remove(pt.mesh); state.particles.splice(i, 1); }
+  }
+
+  // Game Over
+  if (p.hp <= 0) {
+    state.running = false;
+    const scr = document.getElementById('startScreen');
+    scr.style.display = 'flex';
+    scr.querySelector('h1').textContent = "FIM DE JOGO!";
+    document.getElementById('playBigBtn').textContent = "🔄 JOGAR NOVAMENTE";
+  }
+
+  // Atualizar HUD
+  const score = state.balls + state.kills * 25 + Math.floor(state.elapsed / 3);
+  const rank = score >= 400 ? "RANK S" : score >= 200 ? "RANK A" : score >= 90 ? "RANK B" : score >= 35 ? "RANK C" : "RANK D";
+  document.getElementById('hpFill').style.width = Math.max(0, (p.hp / p.maxHp) * 100) + '%';
+  document.getElementById('rankHud').textContent = rank;
+  const mm = String(Math.floor(state.elapsed / 60)).padStart(2, '0');
+  const ss = String(Math.floor(state.elapsed % 60)).padStart(2, '0');
+  document.getElementById('timeHud').textContent = `${mm}:${ss}`;
+  document.getElementById('ballsHud').textContent = `🎾 ${state.balls} | 💀 ${state.kills}`;
+  document.getElementById('bossTimerHud').textContent = state.mode === "pvp" ? "PVP ARENA" : (state.boss ? "⚔️ BOSS!" : `BOSS: ${Math.ceil(state.bossTimer)}s`);
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  updateGame();
+  renderer.render(scene, camera);
+}
+
+// ==========================================
+// 8. INTERFACE DE CUSTOMIZAÇÃO & LOJA
+// ==========================================
+function renderCustomGrid(containerEl) {
+  containerEl.innerHTML = '';
+  const items = CUSTOM_CATALOG[activeCustomTab] || [];
+  items.forEach(item => {
+    const div = document.createElement('div');
+    div.className = 'c-item' + (playerCustom[activeCustomTab] === item.id ? ' selected' : '');
+    if (activeCustomTab === 'color') {
+      div.innerHTML = `<span class="color-dot" style="background:${item.main}"></span><span>${item.name}</span>`;
+    } else if (activeCustomTab === 'trail') {
+      const hex = '#' + item.color.toString(16).padStart(6, '0');
+      div.innerHTML = `<span class="color-dot" style="background:${hex}"></span><span>${item.name}</span>`;
+    } else {
+      div.innerHTML = `<span style="font-size:18px;">${item.icon}</span><span>${item.name}</span>`;
+    }
+    div.onclick = () => {
+      playerCustom[activeCustomTab] = item.id;
+      rebuildPlayerMesh();
+      renderCustomGrid(containerEl);
+    };
+    containerEl.appendChild(div);
+  });
+}
+
+const mainCustomGrid = document.getElementById('customGrid');
+document.querySelectorAll('.ctab').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('.ctab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    activeCustomTab = btn.dataset.tab;
+    renderCustomGrid(mainCustomGrid);
+  };
+});
+renderCustomGrid(mainCustomGrid);
+
+// Iniciar o jogo: a mesma rotina serve para solo e para o início sincronizado da sala.
+function startGameLocal(isOnline = false) {
+  const nick = document.getElementById('nickInput').value.trim() || "PintinhoPro";
+  state.nick = nick;
+  document.getElementById('nickHud').textContent = nick.toUpperCase();
+
+  // Limpar entidades anteriores
+  state.bullets.forEach(b => scene.remove(b.mesh));
+  state.enemyBullets.forEach(b => scene.remove(b.mesh));
+  state.enemies.forEach(e => scene.remove(e.mesh));
+  state.rivals.forEach(r => scene.remove(r.mesh));
+  state.pickups.forEach(p => scene.remove(p.mesh));
+  state.totems.forEach(t => scene.remove(t.mesh));
+  if (state.boss) scene.remove(state.boss.mesh);
+
+  state.bullets = [];
+  state.enemyBullets = [];
+  state.enemies = [];
+  state.rivals = [];
+  state.pickups = [];
+  state.totems = [];
+  state.boss = null;
+
+  state.balls = 0;
+  state.kills = 0;
+  state.startTime = Date.now();
+  state.bossTimer = 22;
+  state.player.hp = 100;
+  state.player.maxHp = 100;
+  state.player.x = 0;
+  state.player.z = 0;
+
+  if (state.mode === "pvp") {
+    state.autoFire = false;
+    document.getElementById('autoBtn').textContent = "PVP MANUAL";
+  } else {
+    state.autoFire = true;
+    document.getElementById('autoBtn').textContent = "AUTO: ON";
+  }
+
+  document.getElementById('bossBarWrap').style.display = 'none';
+  document.getElementById('startScreen').style.display = 'none';
+  state.paused = false;
+  state.running = true;
+  if (isOnline) {
+    // Espalha os jogadores pelo deck no início para evitar que todos apareçam sobrepostos.
+    const offset = network.socket ? (Array.from(network.socket.id || '').reduce((n, ch) => n + ch.charCodeAt(0), 0) % 7) : 0;
+    state.player.x = Math.max(-8, Math.min(8, (offset - 3) * 1.7));
+    state.player.z = 0;
+    playerMesh.position.set(state.player.x, 0.2, state.player.z);
+  }
+}
+
+document.getElementById('playBigBtn').onclick = () => {
+  if (network.roomCode) { toast('Você está em uma sala. O anfitrião inicia a partida online.'); return; }
+  startGameLocal(false);
+};
+document.getElementById('createRoomBtn').onclick = () => requestRoom('create');
+document.getElementById('joinRoomBtn').onclick = () => requestRoom('join');
+document.getElementById('startOnlineBtn').onclick = startOnlineMatch;
+document.getElementById('leaveRoomBtn').onclick = leaveOnlineRoom;
+document.getElementById('roomCodeInput').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); });
+connectMultiplayer();
+
+// Modos Co-op / PvP
+document.querySelectorAll('.mode-chip').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('.mode-chip').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.mode = btn.dataset.mode;
+  };
+});
+
+// Modal Loja & Customizador In-Game
+const modalBackdrop = document.getElementById('modalBackdrop');
+const modalContent = document.getElementById('modalContent');
+
+document.getElementById('shopBtn').onclick = () => {
+  if (!state.running) return;
+  state.paused = true;
+  modalBackdrop.style.display = 'flex';
+  const renderShop = () => {
+    modalContent.innerHTML = `<h2 style="color:#a3e635; text-align:center; margin-bottom:12px; font-size:16px;">🛒 LOJA DE UPGRADES</h2>`;
+    UPGRADES.forEach(u => {
+      const row = document.createElement('div');
+      row.className = 'shop-row';
+      row.innerHTML = `<span>${u.name} (Nv.${u.lvl})</span><button class="shop-buy" ${state.balls < u.cost ? 'disabled' : ''}>🎾 ${u.cost}</button>`;
+      row.querySelector('button').onclick = () => {
+        if (state.balls >= u.cost) {
+          state.balls -= u.cost;
+          u.lvl++;
+          u.cost = Math.round(u.cost * 1.45);
+          u.fn();
+          renderShop();
+        }
+      };
+      modalContent.appendChild(row);
+    });
+    const close = document.createElement('button');
+    close.textContent = "FECHAR LOJA";
+    close.style = "width:100%; padding:12px; border-radius:10px; border:none; background:#ef4444; color:#fff; font-weight:900; margin-top:6px; cursor:pointer;";
+    close.onclick = () => { state.paused = false; modalBackdrop.style.display = 'none'; };
+    modalContent.appendChild(close);
+  };
+  renderShop();
+};
+
+document.getElementById('inGameCustomBtn').onclick = () => {
+  if (!state.running) return;
+  state.paused = true;
+  modalBackdrop.style.display = 'flex';
+  modalContent.innerHTML = `
+    <h2 style="color:#c084fc; text-align:center; margin-bottom:10px; font-size:16px;">🎨 ESTÚDIO DE CUSTOMIZAÇÃO</h2>
+    <div class="custom-tabs" id="modalTabs">
+      <button class="ctab active" data-tab="color">🎨 COR</button>
+      <button class="ctab" data-tab="hat">🎩 CHAPÉU</button>
+      <button class="ctab" data-tab="acc">🕶️ ACESSÓRIO</button>
+      <button class="ctab" data-tab="face">🐣 ROSTO</button>
+      <button class="ctab" data-tab="trail">✨ RASTRO</button>
+    </div>
+    <div class="custom-grid" id="modalGrid"></div>
+    <button id="closeCustomModal" style="width:100%; padding:12px; border-radius:10px; border:none; background:#a3e635; color:#1a2e05; font-weight:900; cursor:pointer;">PRONTO!</button>
+  `;
+  const mGrid = document.getElementById('modalGrid');
+  document.querySelectorAll('#modalTabs .ctab').forEach(b => {
+    b.onclick = () => {
+      document.querySelectorAll('#modalTabs .ctab').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      activeCustomTab = b.dataset.tab;
+      renderCustomGrid(mGrid);
+    };
+  });
+  renderCustomGrid(mGrid);
+  document.getElementById('closeCustomModal').onclick = () => {
+    state.paused = false;
+    modalBackdrop.style.display = 'none';
+  };
+};
+
+// Joysticks Touch Mobile
+function setupJoystick(zoneId, knobId, onMove, onEnd) {
+  const zone = document.getElementById(zoneId);
+  const knob = document.getElementById(knobId);
+  let activeId = null;
+
+  const updateStick = (touch) => {
+    const rect = zone.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const maxR = rect.width * 0.36;
+    let dx = touch.clientX - cx;
+    let dy = touch.clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    onMove(dx / maxR, dy / maxR);
+  };
+
+  zone.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    const t = e.changedTouches[0];
+    activeId = t.identifier;
+    updateStick(t);
+  }, { passive: false });
+
+  zone.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    for (const t of e.changedTouches) if (t.identifier === activeId) updateStick(t);
+  }, { passive: false });
+
+  const resetStick = (e) => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === activeId) {
+        activeId = null;
+        knob.style.transform = 'translate(0px, 0px)';
+        onEnd();
+      }
+    }
+  };
+  zone.addEventListener('touchend', resetStick);
+  zone.addEventListener('touchcancel', resetStick);
+}
+
+setupJoystick('moveStick', 'moveKnob',
+  (nx, ny) => { state.moveVec.x = nx; state.moveVec.z = ny; },
+  () => { state.moveVec.x = 0; state.moveVec.z = 0; }
+);
+setupJoystick('aimStick', 'aimKnob',
+  (nx, ny) => {
+    if (Math.hypot(nx, ny) > 0.15) {
+      state.aimVec.x = nx;
+      state.aimVec.z = ny;
+      state.aimVec.active = true;
+    }
+  },
+  () => { state.aimVec.active = false; }
+);
+
+// Botões Habilidades & Teclado PC
+document.getElementById('btnDash').onclick = useDash;
+document.getElementById('btnShield').onclick = useShield;
+document.getElementById('btnWave').onclick = useWave;
+document.getElementById('btnMeteor').onclick = useMeteor;
+document.getElementById('btnTotem').onclick = useTotem;
+
+document.getElementById('autoBtn').onclick = () => {
+  if (state.mode === "pvp") return;
+  state.autoFire = !state.autoFire;
+  document.getElementById('autoBtn').textContent = `AUTO: ${state.autoFire ? 'ON' : 'OFF'}`;
+};
+
+window.addEventListener('keydown', e => {
+  state.keys[e.code] = true;
+  if (!state.running) return;
+  if (e.code === 'Space') useDash();
+  if (e.code === 'KeyQ') useShield();
+  if (e.code === 'KeyE') useWave();
+  if (e.code === 'KeyR') useMeteor();
+  if (e.code === 'KeyF') useTotem();
+});
+window.addEventListener('keyup', e => state.keys[e.code] = false);
+
+animate();
+</script>
+</body>
+</html>
